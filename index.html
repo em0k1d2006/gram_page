@@ -4,36 +4,52 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Подтверждение сделки</title>
-    <!-- Полные ссылки на скрипты -->
     <script src="https://telegram.org"></script>
     <script src="https://unpkg.com"></script>
 </head>
-<body style="background-color: #1c1c1e; color: white; font-family: sans-serif; text-align: center; padding: 20px;">
+<body style="background-color: #1c1c1e; color: white; font-family: -apple-system, BlinkMacSystemFont, sans-serif; text-align: center; padding: 24px;">
 
     <h3>Подтверждение предложения</h3>
-    <p>Подключите Gram Wallet для выполнения транзакции</p>
+    <p id="tx-info" style="color: #8e8e93; font-size: 14px;">Подключите Gram Wallet для выполнения транзакции</p>
     
-    <!-- Контейнер для кнопки TON Connect -->
+    <!-- Кнопка подключения кошелька -->
     <div id="ton-connect" style="display: flex; justify-content: center; margin: 25px 0;"></div>
 
     <script>
         const tg = window.Telegram.WebApp;
         tg.expand();
 
-        // Укажите полный путь до вашего tonconnect-manifest.json
+        // 1. Считываем адрес получателя и сумму из ссылки (?to=...&amount=...)
+        const urlParams = new URLSearchParams(window.location.search);
+        const recipientAddress = urlParams.get('to');
+        const txAmount = urlParams.get('amount');
+
+        // Показываем сумму на экране, если она передана
+        if (txAmount) {
+            const tonValue = Number(txAmount) / 1e9;
+            document.getElementById('tx-info').innerText = `Сумма к отправке: ${tonValue} TON. Подключите Gram Wallet.`;
+        }
+
+        // 2. Инициализируем TON Connect UI
         const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
-            manifestUrl: 'https://github.io',
+            manifestUrl: 'https://em0k1d2006.github.io/gram_page/',
             buttonRootId: 'ton-connect'
         });
 
+        // 3. Отправляем запрос на транзакцию сразу после подключения кошелька
         tonConnectUI.onStatusChange(async (wallet) => {
             if (wallet) {
+                if (!recipientAddress || !txAmount) {
+                    alert("Ошибка: в ссылке отсутствуют адрес получателя или сумма.");
+                    return;
+                }
+
                 const transaction = {
-                    validUntil: Math.floor(Date.now() / 1000) + 600,
+                    validUntil: Math.floor(Date.now() / 1000) + 600, // Действительна 10 минут
                     messages: [
                         {
-                            address: "UQ...", // Вставьте сюда реальный TON-адрес получателя
-                            amount: "100000000" // 0.1 TON в нанотонах
+                            address: recipientAddress,
+                            amount: txAmount
                         }
                     ]
                 };
@@ -43,7 +59,7 @@
                     tg.sendData(JSON.stringify({ status: "success", boc: result.boc }));
                     tg.close();
                 } catch (e) {
-                    alert("Транзакция отменена");
+                    alert("Транзакция отменена или отклонена в кошельке.");
                 }
             }
         });

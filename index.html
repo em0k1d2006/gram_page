@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Подтверждение сделки</title>
+    <!-- Подключаем SDK Telegram и TON Connect UI -->
+    <script src="https://telegram.org"></script>
+    <script src="https://unpkg.com"></script>
+</head>
+<body style="background-color: #1c1c1e; color: white; font-family: sans-serif; text-align: center; padding: 20px;">
+
+    <h3>Подтверждение предложения</h3>
+    <p>Подключите Gram Wallet для выполнения транзакции</p>
+    
+    <!-- Кнопка подключения кошелька -->
+    <div id="ton-connect" style="display: flex; justify-content: center; margin: 20px 0;"></div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Раскрываем окно на всю высоту
+
+        // Инициализируем TON Connect (нужен файл tonconnect-manifest.json на том же домене)
+        const tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
+            manifestUrl: 'https://xn----7sbfkf5bif1g.ru',
+            buttonRootId: 'ton-connect'
+        });
+
+        // Как только пользователь выбрал и подключил Gram Wallet, сразу шлём запрос на транзакцию
+        tonConnectUI.onStatusChange(async (wallet) => {
+            if (wallet) {
+                const transaction = {
+                    validUntil: Math.floor(Date.now() / 1000) + 600, // Срок действия 10 минут
+                    messages: [
+                        {
+                            address: "UQ...", // Адрес кошелька получателя или смарт-контракта
+                            amount: "100000000", // Сумма в нанотонах (0.1 TON = 100000000)
+                            payload: "" // Здесь при необходимости передаётся BOC смарт-контракта
+                        }
+                    ]
+                };
+
+                try {
+                    const result = await tonConnectUI.sendTransaction(transaction);
+                    // Если транзакция подписана, передаём данные обратно в бота и закрываем окно
+                    tg.sendData(JSON.stringify({ status: "success", boc: result.boc }));
+                    tg.close();
+                } catch (e) {
+                    alert("Транзакция отменена или произошла ошибка");
+                }
+            }
+        });
+    </script>
+</body>
+</html>
